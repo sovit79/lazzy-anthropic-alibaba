@@ -92,9 +92,19 @@ PID=$(pgrep -x claude | head -1)
 tr '\0' '\n' < /proc/$PID/environ | grep -E '^(ANTHROPIC_BASE_URL|ANTHROPIC_MODEL|CLAUDE_MODEL)'
 # 기대: ANTHROPIC_BASE_URL=https://token-plan.<region>.maas.aliyuncs.com/apps/anthropic
 
-# (b) 크루 트랜스크립트에 기록된 실제 응답 모델
-D=$HOME/.claude/projects/*/
-grep -ho '"model":"[^"]*"' $D/*.jsonl | sort | uniq -c
+# (b) 크루 트랜스크립트에 기록된 실제 응답 모델 (assistant 행의 message.model만 집계)
+#     raw grep으로 세면 본문/도구 입력에 들어 있는 "model":"sonnet" 문자열까지 잡혀 오탐이 난다.
+python3 -c '
+import json,glob,sys,collections
+c=collections.Counter()
+for f in glob.glob(sys.argv[1]+"/*.jsonl"):
+    for line in open(f,errors="replace"):
+        try: r=json.loads(line)
+        except Exception: continue
+        if r.get("type")=="assistant":
+            m=(r.get("message") or {}).get("model")
+            if m: c[m]+=1
+print(c.most_common())' $HOME/.claude/projects/*/
 # 기대: 전부 사용자가 지정한 모델 (claude-* 가 0건)
 
 # (c) 크루 로컬 프록시 upstream

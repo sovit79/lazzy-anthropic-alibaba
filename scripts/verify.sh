@@ -15,11 +15,29 @@ for PID in $(pgrep -x claude | head -3); do
 done
 
 echo
-echo "== transcript models (ground truth) =="
+echo "== transcript models (ground truth: assistant rows only) =="
 for d in /home/claude/lazzy-sub-*/.claude/projects/*/; do
   [ -d "$d" ] || continue
   echo "-- $d"
-  grep -ho '"model":"[^"]*"' "$d"/*.jsonl 2>/dev/null | sort | uniq -c
+  python3 - "$d" <<'PY'
+import json, glob, os, sys, collections
+c = collections.Counter()
+for f in glob.glob(os.path.join(sys.argv[1], "*.jsonl")):
+    for line in open(f, errors="replace"):
+        try:
+            rec = json.loads(line)
+        except Exception:
+            continue
+        if rec.get("type") != "assistant":
+            continue
+        m = (rec.get("message") or {}).get("model")
+        if m:
+            c[m] += 1
+if not c:
+    print("    (no assistant rows yet)")
+for name, n in c.most_common():
+    print("    %5d  %s" % (n, name))
+PY
 done
 
 echo
