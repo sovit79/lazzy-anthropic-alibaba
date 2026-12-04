@@ -1,0 +1,80 @@
+<figure><img src="https://raw.githubusercontent.com/sovit79/lazzy-anthropic-alibaba/main/docs/images/banner.png" alt="Lazzy에서 알리바바 엔드포인트로 이어지는 요청 경로 배너"></figure>
+<p><em>이 글은 실제로 한 대의 PC에서 끝까지 검증한 절차를 정리한 것이다. 앱 이름·내부 경로는 그대로 적었고, 토큰 값은 어디에도 없다. 재현용 스크립트는 <a href="https://github.com/sovit79/lazzy-anthropic-alibaba">github.com/sovit79/lazzy-anthropic-alibaba</a>에 있다.</em></p>
+<h2>1. Lazzy가 뭘 하는 앱인지부터</h2>
+<p>Lazzy는 "AI 크루를 채팅으로 부리는" 데스크톱 앱이다. 채팅창에서 말을 걸면 내 PC에서 돌아가는 에이전트가 파일을 읽고, 명령을 실행하고, 결과를 다시 채팅으로 보낸다. 클라우드 봇이 아니라 <strong>내 컴퓨터의 자원을 쓰는 로컬 에이전트</strong>라는 점이 핵심이다.</p>
+<p>구조를 열어 보면 이렇게 되어 있다.</p>
+<pre><code>Lazzy 앱 (Electron, Windows)
+  +-- WSL 배포판 "Lazzy"
+       +-- willd-agent                앱 서버(lazzy.chat)와 연결, 터널 유지
+       +-- claude-session             메인 Claude Code 세션  (HOME=/home/claude)
+       +-- claude-session-crew-&lt;id&gt;   크루마다 하나  (크루별 HOME)</code></pre>
+<p>앱 화면은 얇은 껍데기고, 실제 대화를 처리하는 것은 WSL 안에서 systemd 유닛으로 뜬 Claude Code 프로세스다. 크루를 하나 만들 때마다 유닛이 하나, HOME 디렉터리가 하나 더 생긴다.</p>
+<p>여기서 첫 번째 사실이 나온다. <strong>앱이 "Claude 크루"라고 부르는 것은 이름표일 뿐이고, 진짜 모델은 그 유닛의 환경변수가 결정한다.</strong></p>
+<h2>2. 모델을 바꾸고 싶어서 생긴 문제</h2>
+<p>내가 원한 것은 두 가지였다. 이미 갖고 있는 Alibaba Cloud Model Studio(token-plan) 키로 돌리고 싶고, 모델은 <code>deepseek-v4.1-flash</code> 같은 것으로 쓰고 싶었다. 그 엔드포인트는 Anthropic 호환이라 Claude Code가 그대로 붙을 수 있다.</p>
+<p>당연히 앱 설정의 "Claude 키 입력칸"을 먼저 만졌다. 안 된다. 이유는 간단하다. <strong>그 칸은 키만 받고 base URL 칸이 없다.</strong> 무엇을 넣든 요청은 <code>lazzy.chat/api/proxy</code>를 거쳐 진짜 Anthropic으로 나간다. 키를 바꿔 봐야 "누구 이름으로 요금을 낼지"만 바뀐다.</p>
+<figure><img src="https://raw.githubusercontent.com/sovit79/lazzy-anthropic-alibaba/main/docs/images/request-path.png" alt="앱 키 칸 경로와 실행 계층 우회 경로 비교 도해"></figure>
+<p>그래서 결론은 이랬다. 앱 UI는 우회 지점이 아니다. 우회 지점은 <strong>실행 계층</strong>, 즉 WSL 안의 systemd 유닛과 각 HOME의 설정 파일이다.</p>
+<h2>3. 세 계층을 각각 잡아야 한다</h2>
+<figure><img src="https://raw.githubusercontent.com/sovit79/lazzy-anthropic-alibaba/main/docs/images/architecture.png" alt="Lazzy 앱, WSL 배포판, 세 개의 오버라이드 계층, 알리바바 엔드포인트 구조도"></figure>
+<table border="1" style="border-collapse:collapse;width:100%">
+<thead><tr><th>계층</th><th>무엇을 정하나</th><th>어떻게 잡나</th></tr></thead>
+<tbody>
+<tr><td>유닛 환경변수</td><td>ANTHROPIC_BASE_URL, ANTHROPIC_AUTH_TOKEN, ANTHROPIC_MODEL</td><td>systemd drop-in EnvironmentFile=/etc/willd/aliyun.env</td></tr>
+<tr><td>메인 HOME</td><td>~/.claude/settings.json 의 env.ANTHROPIC_BASE_URL</td><td>3분 주기 가드가 재고정</td></tr>
+<tr><td>크루 HOME</td><td>로컬 스트림 프록시 URL</td><td><strong>건드리면 안 됨.</strong> 프록시 upstream만 교체</td></tr>
+</tbody></table>
+<p>세 번째가 이 작업의 유일한 함정이고, 동시에 이 글에서 제일 중요한 부분이다.</p>
+<p>크루 세션은 <code>~/.claude/settings.json</code>의 base URL이 <code>http://127.0.0.1:&lt;port&gt;/&lt;secret&gt;</code>인 <strong>로컬 프록시</strong>를 가리킨다. 이 프록시가 앱 서버와 Claude Code 사이에서 메시지를 흘려보내는 통로다. 여기를 알리바바 주소로 직접 덮으면 Claude Code가 <code>--channels</code>(메시지 주입)를 포기하고, 크루는 대화를 받지 못한다. 화면에는 "컴퓨터는 연결됐는데 크루가 아직 시작하지 못했어요"가 뜬다.</p>
+<p>올바른 방법은 프록시는 그대로 두고, <strong>그 프록시가 바라보는 upstream만</strong> 알리바바로 바꾸는 것이다. <code>STREAM_PROXY_UPSTREAM</code> 환경변수가 그 역할을 한다.</p>
+<h2>4. 두 번째 함정: 기능을 끄는 환경변수</h2>
+<p>우회를 하다 보면 "불필요한 트래픽을 끄자"는 유혹이 생긴다. <code>CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1</code>.</p>
+<blockquote><p><strong>이 변수는 절대 넣지 않는다.</strong> Claude Code가 채널 기능 자체를 비활성화하고, 로그에 <code>--channels ignored</code>가 찍힌다. 크루는 메시지를 영영 받지 못한다. 넣었다면 지우고 유닛을 재시작해야 한다.</p></blockquote>
+<h2>5. 세 번째 함정: 새로 만든 크루</h2>
+<p>크루는 별도 유닛, 별도 HOME이다. 지금 존재하는 크루에 drop-in을 넣어도 내일 새 크루를 만들면 그 크루는 원래 경로(진짜 Anthropic)로 돈다. 그래서 유지보수가 자동이어야 한다.</p>
+<p>해결은 systemd 타이머 하나다. 3분마다 도는 <code>aliyun-guard</code>가 (1) drop-in이 없는 <code>claude-session*.service</code>를 찾아 자동으로 추가하고, (2) 프록시가 없는 메인 HOME의 <code>settings.json</code> base URL을 다시 고정한다. Lazzy 업데이트가 설정을 덮어써도 몇 분 안에 원상복구된다.</p>
+<h2>6. 검증: 무엇을 증거로 인정할 것인가</h2>
+<p>여기가 취향이 갈리는 부분이다. 많은 사람이 크루에게 "너 무슨 모델이야?"라고 묻는다. <strong>그 답은 증거가 아니다.</strong> 이 앱의 크루는 어떤 모델을 쓰든 하네스 고정 문구(<code>Lazzy AI</code>)로 답한다. 내가 직접 확인했다. 실제 모델은 <code>deepseek-v4.1-flash</code>였고, 대화 답변은 <code>Lazzy AI</code>였다.</p>
+<p>증거로 인정할 것은 세 가지뿐이다.</p>
+<pre><code># 1) 프로세스가 실제로 들고 있는 값
+tr '\0' '\n' &lt; /proc/&lt;claude pid&gt;/environ | grep ANTHROPIC_BASE_URL
+# -&gt; https://token-plan.&lt;region&gt;.maas.aliyuncs.com/apps/anthropic
+
+# 2) 크루 트랜스크립트에 기록된 응답 모델 (assistant 행만)
+python3 - &lt;&lt;'PY'
+import json,glob,collections
+c=collections.Counter()
+for f in glob.glob('/home/claude/lazzy-sub-*/.claude/projects/*/*.jsonl'):
+    for line in open(f,errors='replace'):
+        try: r=json.loads(line)
+        except Exception: continue
+        if r.get('type')=='assistant':
+            m=(r.get('message') or {}).get('model')
+            if m: c[m]+=1
+print(c.most_common())
+PY
+# -&gt; [('deepseek-v4.1-flash', 179)]
+
+# 3) 프록시 upstream
+curl -s http://127.0.0.1:&lt;port&gt;/&lt;secret&gt;/__stream_proxy/health
+# -&gt; "upstream":"https://token-plan...","ok":true</code></pre>
+<p>두 번째 항목에서 실제로 한 번 속았다. <code>grep '"model":"sonnet"'</code>으로 세니 2건이 나왔고, "일부는 Anthropic으로 샜다"고 판단할 뻔했다. 열어 보니 그 문자열은 도구 호출 입력 안에 들어 있던 텍스트였다. assistant 행의 <code>message.model</code>만 세도록 바꾸니 179건 전부 내 모델이었다. <strong>측정 도구가 틀리면 결론도 틀린다.</strong></p>
+<h2>7. 설치: 링크 하나로 끝내기</h2>
+<p>여기까지가 원리이고, 실제로는 세 번 반복할 일이 아니다. 그래서 스크립트로 묶었다.</p>
+<pre><code>irm https://raw.githubusercontent.com/sovit79/lazzy-anthropic-alibaba/main/install.ps1 | iex</code></pre>
+<p>키를 한 번 물으면(입력은 화면에 안 보인다) 끝난다. 내부적으로는 배포판 안에 파일을 내려받고, 키를 <code>/etc/willd/aliyun.env</code>(root:claude 640)에 쓰고, drop-in을 만들고, 유닛을 재시작하고, 검증까지 출력한다.</p>
+<p>AI에게 맡기는 경로도 만들었다. 링크와 함께 이 한 줄을 주면 된다.</p>
+<pre><code>Install this repo on my Windows PC: https://github.com/sovit79/lazzy-anthropic-alibaba
+Read AI-INSTALL.md and follow it exactly. Ask me only for the API key.</code></pre>
+<p><code>AI-INSTALL.md</code>에는 AI가 따라야 할 순서, 통과 조건, 그리고 <strong>하면 안 되는 일</strong>(키 출력 금지, 크루 프록시 URL 덮어쓰기 금지, 검증 전 성공 보고 금지)이 적혀 있다. 에이전트에게 일을 맡길 때 계약서를 같이 주는 것과 안 주는 것의 차이가 크다.</p>
+<h2>8. 결과와 한계</h2>
+<ul>
+<li>메인 세션과 크루 모두 <code>deepseek-v4.1-flash</code>로 돈다. 트랜스크립트 179건 전부 일치.</li>
+<li>앱 UI는 여전히 "Claude 크루"라고 말한다. 이름표는 바뀌지 않는다. 정상이다.</li>
+<li>앱 업데이트는 설정을 덮어쓸 수 있다. 가드 타이머가 몇 분 안에 되돌린다.</li>
+<li>이 구성은 <strong>내 키, 내 PC, 내 책임</strong>이다. 사용하는 구독·키의 약관을 지키는 것은 사용자 몫이고, 이 글이 그 판단을 대신하지 않는다.</li>
+<li>앱을 개조한 것이 아니다. 앱이 쓰는 실행 환경의 환경변수를 바꿨을 뿐이고, 제거하면 원래대로 돌아간다.</li>
+</ul>
+<h2>9. 정리</h2>
+<p>우회는 "앱의 키 칸을 속이는 일"이 아니라 "실행 계층의 좌표를 바꾸는 일"이었다. 그리고 세 계층 중 하나(크루 프록시)는 건드리면 안 되는 곳이었다. 이 차이를 모르면 크루가 조용히 죽는다.</p>
+<p>전체 스크립트·도해·5개 언어 문서: <a href="https://github.com/sovit79/lazzy-anthropic-alibaba">github.com/sovit79/lazzy-anthropic-alibaba</a></p>
