@@ -1,0 +1,8 @@
+#!/bin/bash
+# Lazzy/willd -> Alibaba Cloud Model Studio (Anthropic-compatible) shim.
+# Loads willd's own env file first, then /etc/willd/aliyun.env overrides.
+set -a
+[ -f /etc/willd/claude.env ] && . /etc/willd/claude.env
+[ -f /etc/willd/aliyun.env ] && . /etc/willd/aliyun.env
+set +a
+exec /usr/local/bin/willd-claude-launch "$@"

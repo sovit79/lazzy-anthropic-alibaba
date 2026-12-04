@@ -1,0 +1,21 @@
+#!/bin/bash
+# Re-assert Lazzy -> Alibaba Model Studio wiring after a Lazzy update or an
+# in-app model change (which rewrites /etc/willd/claude.env).
+set -u
+ENVF=/etc/willd/aliyun.env
+[ -f "$ENVF" ] || { echo "MISSING $ENVF - copy env/aliyun.env.example and fill the key"; exit 1; }
+chown root:claude "$ENVF"; chmod 640 "$ENVF"
+
+mkdir -p /etc/systemd/system/claude-session.service.d
+printf '[Service]\nExecStart=\nExecStart=/usr/local/bin/aliyun-claude-launch\n' \
+  > /etc/systemd/system/claude-session.service.d/50-aliyun.conf
+printf '[Service]\nEnvironmentFile=/etc/willd/aliyun.env\n' \
+  > /etc/systemd/system/claude-session.service.d/60-aliyun.conf
+
+systemctl daemon-reload
+systemctl restart claude-session
+sleep 6
+systemctl is-active claude-session
+pgrep -af "claude --channels" | head -2
+PID=$(pgrep -x claude | head -1)
+[ -n "$PID" ] && tr '\0' '\n' < /proc/$PID/environ | grep -E "^(ANTHROPIC_BASE_URL|ANTHROPIC_MODEL|CLAUDE_MODEL)"

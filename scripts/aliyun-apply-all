@@ -1,0 +1,17 @@
+#!/bin/bash
+# Point every willd Claude session (main + per-crew units) at Alibaba Model Studio.
+set -u
+ENVF=/etc/willd/aliyun.env
+[ -f "$ENVF" ] || { echo "MISSING $ENVF"; exit 1; }
+
+systemctl list-unit-files --no-legend 'claude-session*.service' | awk '{print $1}' | while read -r u; do
+  [ -n "$u" ] || continue
+  d="/etc/systemd/system/$u.d"; mkdir -p "$d"
+  printf '[Service]\nEnvironmentFile=/etc/willd/aliyun.env\n' > "$d/60-aliyun.conf"
+  echo "wrote $d/60-aliyun.conf"
+done
+systemctl daemon-reload
+systemctl list-units --no-legend 'claude-session*' | awk '{print $1}' | while read -r u; do
+  [ -n "$u" ] || continue
+  systemctl restart "$u" && echo "restarted $u"
+done

@@ -1,0 +1,6 @@
+*.env
+!env/aliyun.env.example
+*.key
+*.pem
+node_modules/
+.DS_Store

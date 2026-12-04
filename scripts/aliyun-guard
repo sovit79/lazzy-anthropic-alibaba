@@ -1,0 +1,49 @@
+#!/bin/bash
+# Keep every willd Claude session on Alibaba Model Studio.
+# - Homes WITHOUT .claude/willd-stream (main session): pin settings.json base URL.
+# - Homes WITH .claude/willd-stream (crews): leave the local proxy URL alone
+#   (channels break if base is not the proxy); only ensure the unit drop-in exists
+#   so the proxy's STREAM_PROXY_UPSTREAM is Alibaba.
+set -u
+ENVF=/etc/willd/aliyun.env
+[ -f "$ENVF" ] || exit 0
+BASE=$(grep -E '^ANTHROPIC_BASE_URL=' "$ENVF" | cut -d= -f2-)
+[ -n "$BASE" ] || exit 0
+
+patch_home() {
+  local h="$1"
+  local sf="$h/.claude/settings.json"
+  [ -f "$sf" ] || return 0
+  [ -d "$h/.claude/willd-stream" ] && return 0
+  python3 - "$sf" "$BASE" <<'PY'
+import json,sys
+p,base=sys.argv[1],sys.argv[2]
+try: d=json.load(open(p))
+except Exception: sys.exit(0)
+env=d.setdefault("env",{})
+if env.get("ANTHROPIC_BASE_URL")==base: sys.exit(0)
+env["ANTHROPIC_BASE_URL"]=base
+json.dump(d,open(p,"w"),ensure_ascii=False,indent=2)
+print("patched settings.json env ->",base)
+PY
+  chown claude:claude "$sf" 2>/dev/null
+}
+
+patch_home /home/claude
+for d in /home/claude/lazzy-sub-*; do [ -d "$d" ] && patch_home "$d"; done
+
+changed=0
+for u in $(systemctl list-unit-files --no-legend 'claude-session*.service' | awk '{print $1}'); do
+  conf="/etc/systemd/system/$u.d/60-aliyun.conf"
+  [ -f "$conf" ] && continue
+  mkdir -p "$(dirname "$conf")"
+  printf '[Service]\nEnvironmentFile=/etc/willd/aliyun.env\n' > "$conf"
+  echo "wired $u"
+  changed=1
+done
+if [ "$changed" = 1 ]; then
+  systemctl daemon-reload
+  for u in $(systemctl list-units --no-legend 'claude-session*' | awk '{print $1}'); do
+    [ -f "/etc/systemd/system/$u.d/60-aliyun.conf" ] && systemctl restart "$u" && echo "restarted $u"
+  done
+fi

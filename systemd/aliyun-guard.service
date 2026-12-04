@@ -1,0 +1,6 @@
+[Unit]
+Description=Keep Lazzy Claude sessions on Alibaba Model Studio
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/bin/aliyun-guard
