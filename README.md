@@ -13,6 +13,9 @@ Anthropic 호환 엔드포인트**로 라우팅한다. 앱 UI는 그대로 "Clau
 이 저장소는 한 대의 PC에서 검증한 절차만 담는다. 토큰은 저장소에 없다(템플릿만 제공).
 사용하는 구독·키의 약관을 지키는 것은 사용자 책임이다.
 
+📝 배경 설명 글: **https://sovit79.github.io/lazzy-anthropic-alibaba/** (Lazzy 구조부터 세 함정까지) ·
+[markdown 원본](blog/lazzy-alibaba-bypass.md)
+
 ---
 
 ## 30초 설치
