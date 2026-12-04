@@ -1,0 +1,65 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 720" width="1200" height="720" role="img" aria-label="Architecture diagram">
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0" stop-color="#0a1020"/>
+      <stop offset="1" stop-color="#0d1729"/>
+    </linearGradient>
+    <marker id="arw" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">
+      <path d="M0,0 L10,5 L0,10 z" fill="#f59e0b"/>
+    </marker>
+  </defs>
+  <rect width="1200" height="720" fill="url(#bg)"/>
+
+  <text x="40" y="52" font-family="Menlo,Consolas,monospace" font-size="22" font-weight="700" fill="#e6edf7">Lazzy → Alibaba Model Studio</text>
+  <text x="40" y="76" font-family="Menlo,Consolas,monospace" font-size="13" fill="#a8bdd8">Anthropic-compatible routing inside the local WSL distro</text>
+
+  <rect x="40" y="110" width="300" height="96" rx="14" fill="#111c31" stroke="#24365a" stroke-width="1.5"/>
+  <text x="60" y="142" font-family="Menlo,Consolas,monospace" font-size="15" font-weight="700" fill="#e6edf7">Lazzy desktop app</text>
+  <text x="60" y="166" font-family="Menlo,Consolas,monospace" font-size="12" fill="#a8bdd8">Electron · Windows</text>
+  <text x="60" y="186" font-family="Menlo,Consolas,monospace" font-size="12" fill="#a8bdd8">UI still reports "Claude crew OK"</text>
+
+  <line x1="340" y1="158" x2="414" y2="158" stroke="#f59e0b" stroke-width="2.5" marker-end="url(#arw)"/>
+
+  <rect x="420" y="100" width="740" height="560" rx="16" fill="#13203a" stroke="#2c4370" stroke-width="1.5"/>
+  <text x="444" y="132" font-family="Menlo,Consolas,monospace" font-size="15" font-weight="700" fill="#e6edf7">WSL distro "Lazzy" (systemd)</text>
+  <text x="444" y="152" font-family="Menlo,Consolas,monospace" font-size="12" fill="#a8bdd8">willd-agent · claude-session · claude-session-crew-&lt;id&gt;</text>
+
+  <rect x="450" y="180" width="330" height="96" rx="12" fill="#1b1408" stroke="#f59e0b" stroke-width="1.8"/>
+  <text x="468" y="208" font-family="Menlo,Consolas,monospace" font-size="15" font-weight="700" fill="#e6edf7">① unit env</text>
+  <text x="468" y="230" font-family="Menlo,Consolas,monospace" font-size="12" fill="#a8bdd8">60-aliyun.conf drop-in</text>
+  <text x="468" y="250" font-family="Menlo,Consolas,monospace" font-size="12" fill="#a8bdd8">EnvironmentFile=/etc/willd/aliyun.env</text>
+  <text x="468" y="268" font-family="Menlo,Consolas,monospace" font-size="12" fill="#a8bdd8">ANTHROPIC_BASE_URL · ANTHROPIC_MODEL</text>
+
+  <rect x="810" y="180" width="320" height="96" rx="12" fill="#1b1408" stroke="#f59e0b" stroke-width="1.8"/>
+  <text x="828" y="208" font-family="Menlo,Consolas,monospace" font-size="15" font-weight="700" fill="#e6edf7">② main HOME settings.json</text>
+  <text x="828" y="230" font-family="Menlo,Consolas,monospace" font-size="12" fill="#a8bdd8">~/.claude/settings.json</text>
+  <text x="828" y="250" font-family="Menlo,Consolas,monospace" font-size="12" fill="#a8bdd8">env.ANTHROPIC_BASE_URL</text>
+  <text x="828" y="268" font-family="Menlo,Consolas,monospace" font-size="12" fill="#a8bdd8">re-pinned by aliyun-guard (3 min)</text>
+
+  <rect x="450" y="310" width="330" height="112" rx="12" fill="#08222b" stroke="#22d3ee" stroke-width="1.5"/>
+  <text x="468" y="338" font-family="Menlo,Consolas,monospace" font-size="15" font-weight="700" fill="#e6edf7">③ crew stream proxy</text>
+  <text x="468" y="360" font-family="Menlo,Consolas,monospace" font-size="12" fill="#a8bdd8">.claude/willd-stream/</text>
+  <text x="468" y="380" font-family="Menlo,Consolas,monospace" font-size="12" fill="#a8bdd8">127.0.0.1:&lt;port&gt;/&lt;secret&gt;</text>
+  <text x="468" y="404" font-family="Menlo,Consolas,monospace" font-size="12" fill="#22d3ee">STREAM_PROXY_UPSTREAM → Alibaba</text>
+
+  <rect x="810" y="310" width="320" height="112" rx="12" fill="#111c31" stroke="#24365a" stroke-width="1.5"/>
+  <text x="828" y="338" font-family="Menlo,Consolas,monospace" font-size="15" font-weight="700" fill="#e6edf7">crew HOME</text>
+  <text x="828" y="360" font-family="Menlo,Consolas,monospace" font-size="12" fill="#a8bdd8">/home/claude/lazzy-sub-crew-&lt;id&gt;</text>
+  <text x="828" y="384" font-family="Menlo,Consolas,monospace" font-size="12" fill="#a8bdd8">settings.json keeps the proxy URL</text>
+  <text x="828" y="404" font-family="Menlo,Consolas,monospace" font-size="12" fill="#fda4af">do NOT overwrite → channels die</text>
+
+  <rect x="450" y="452" width="680" height="86" rx="12" fill="#0b1a14" stroke="#1f6f4a" stroke-width="1.4"/>
+  <text x="468" y="480" font-family="Menlo,Consolas,monospace" font-size="15" font-weight="700" fill="#4ade80">Guard timer keeps it true</text>
+  <text x="468" y="502" font-family="Menlo,Consolas,monospace" font-size="12" fill="#a8bdd8">aliyun-guard.timer (3 min): re-pin main HOME, auto-wire new crew units</text>
+  <text x="468" y="522" font-family="Menlo,Consolas,monospace" font-size="12" fill="#a8bdd8">Survives Lazzy updates and in-app model changes</text>
+
+  <line x1="780" y1="538" x2="780" y2="594" stroke="#f59e0b" stroke-width="2.5" marker-end="url(#arw)"/>
+
+  <rect x="450" y="596" width="680" height="50" rx="12" fill="#1b1408" stroke="#f59e0b" stroke-width="1.8"/>
+  <text x="468" y="627" font-family="Menlo,Consolas,monospace" font-size="15" font-weight="700" fill="#fbbf24">Alibaba Cloud Model Studio · /apps/anthropic</text>
+  <text x="880" y="627" font-family="Menlo,Consolas,monospace" font-size="12" fill="#a8bdd8">deepseek-v4.1-flash · qwen3.8-max · glm-5.4</text>
+
+  <text x="40" y="250" font-family="Menlo,Consolas,monospace" font-size="13" fill="#a8bdd8">Requests leave the machine</text>
+  <text x="40" y="270" font-family="Menlo,Consolas,monospace" font-size="13" fill="#a8bdd8">only for the endpoint you</text>
+  <text x="40" y="290" font-family="Menlo,Consolas,monospace" font-size="13" fill="#a8bdd8">configure here.</text>
+</svg>
