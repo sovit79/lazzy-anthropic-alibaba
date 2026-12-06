@@ -139,6 +139,11 @@ wsl.exe -d Lazzy -u root -e bash -lc '/opt/lazzy-alibaba/scripts/uninstall.sh'
 - 크루 유닛에는 앱 자체 비밀(`WILLD_AGENT_TOKEN`)이 들어 있다 → 유닛 파일을 그대로 커밋하지 말 것.
 - 이 저장소의 스크립트는 비밀을 읽기만 하고 출력하지 않는다(`verify.sh` 는 마스킹한다).
 
+## 관련 프로젝트
+
+- [sovit79/jcode-alibaba-token-plan](https://github.com/sovit79/jcode-alibaba-token-plan) — 같은 token-plan 키를 jcode 코딩 에이전트에 연결 (Windows 검증, 5함정 기록)
+- 배경 글: https://sovit79.github.io/jcode-alibaba-token-plan/
+
 ## License
 
 MIT — [LICENSE](LICENSE)
